@@ -23,7 +23,9 @@ esac
 if [ "$os" = darwin ] && [ "$arch" = x64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then arch=arm64; fi
 
 file="chaenggim-$os-$arch"
+# ~/.chaenggim 엔 대화 턴(inbox)·설정·연결 정보가 들어간다 — 나만 읽게 700 (보안 점검 A4)
 mkdir -p "$DIR"
+chmod 700 "$HOME/.chaenggim"
 tmp="$(mktemp "$DIR/.download.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
 
@@ -36,12 +38,11 @@ else
   sums="$(wget -qO- "$BASE/SHA256SUMS" || true)"
 fi
 
-# 받은 파일이 올린 것과 같은지 (SHA256SUMS 가 있을 때)
-if [ -n "$sums" ]; then
-  want="$(printf '%s\n' "$sums" | awk -v f="$file" '$2==f{print $1}')"
-  if command -v shasum >/dev/null 2>&1; then got="$(shasum -a 256 "$tmp" | awk '{print $1}')"; else got="$(sha256sum "$tmp" | awk '{print $1}')"; fi
-  if [ -n "$want" ] && [ "$want" != "$got" ]; then echo "챙김이: 받은 파일이 깨졌어. 다시 해 줘" >&2; exit 1; fi
-fi
+# 받은 파일이 올린 것과 같은지. 목록을 못 받았거나 이 파일이 없으면 설치하지 않는다 (보안 점검 A3)
+want="$(printf '%s\n' "$sums" | awk -v f="$file" '$2==f{print $1}')"
+if [ -z "$want" ]; then echo "챙김이: 확인용 체크섬을 못 받았어. 인터넷 확인하고 다시 해 줘" >&2; exit 1; fi
+if command -v shasum >/dev/null 2>&1; then got="$(shasum -a 256 "$tmp" | awk '{print $1}')"; else got="$(sha256sum "$tmp" | awk '{print $1}')"; fi
+if [ "$want" != "$got" ]; then echo "챙김이: 받은 파일이 깨졌어. 다시 해 줘" >&2; exit 1; fi
 
 chmod +x "$tmp"
 mv -f "$tmp" "$BIN"
